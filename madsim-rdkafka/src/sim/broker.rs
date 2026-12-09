@@ -47,14 +47,17 @@ impl Partition {
     /// The returned offset is the earliest offset whose timestamp
     /// is greater than or equal to the given timestamp.
     fn offset_for_time(&self, timestamp: i64) -> Option<i64> {
-        let idx = self
-            .msgs
-            .partition_point(|msg| match msg.timestamp() {
-                Timestamp::NotAvailable => 0,
-                Timestamp::CreateTime(t) => t,
-                Timestamp::LogAppendTime(t) => t,
-            } < timestamp);
-        self.msgs.get(idx).map(|msg| msg.offset())
+        // Offsets increase in log order, but producer timestamps can go backwards.
+        self.msgs
+            .iter()
+            .find(|msg| {
+                let millis = match msg.timestamp() {
+                    Timestamp::NotAvailable => 0,
+                    Timestamp::CreateTime(t) | Timestamp::LogAppendTime(t) => t,
+                };
+                millis >= timestamp
+            })
+            .map(Message::offset)
     }
 }
 
@@ -247,5 +250,30 @@ impl Default for FetchOptions {
             max_partition_fetch_bytes: 1048576,
             fetch_max_bytes: 52428800,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn timestamp_lookup_uses_offset_order() {
+        let mut partition = Partition::new(0);
+        for (offset, timestamp) in [101, 100, 100, 100].into_iter().enumerate() {
+            partition.msgs.push(OwnedMessage {
+                topic: "events".into(),
+                partition: 0,
+                offset: offset as i64,
+                timestamp: Timestamp::CreateTime(timestamp),
+                key: None,
+                payload: None,
+                headers: None,
+            });
+        }
+
+        assert_eq!(partition.offset_for_time(101), Some(0));
+        assert_eq!(partition.offset_for_time(100), Some(0));
+        assert_eq!(partition.offset_for_time(102), None);
     }
 }
