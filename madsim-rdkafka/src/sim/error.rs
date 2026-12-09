@@ -39,8 +39,8 @@ pub enum KafkaError {
     Nul(std::ffi::NulError),
     /// Offset fetch failed.
     OffsetFetch(#[source] RDKafkaErrorCode),
-    /// End of partition reached.
-    PartitionEOF(i32),
+    /// End of partition reached at the exclusive fetch offset.
+    PartitionEOF { partition: i32, offset: i64 },
     /// Pause/Resume failed.
     PauseResume(String),
     /// Seeking a partition failed.
@@ -81,7 +81,9 @@ impl fmt::Display for KafkaError {
             }
             KafkaError::Nul(_) => write!(f, "FFI nul error"),
             KafkaError::OffsetFetch(err) => write!(f, "Offset fetch error: {err}"),
-            KafkaError::PartitionEOF(part_n) => write!(f, "Partition EOF: {part_n}"),
+            KafkaError::PartitionEOF { partition, offset } => {
+                write!(f, "Partition EOF: {partition} at offset {offset}")
+            }
             KafkaError::PauseResume(ref err) => write!(f, "Pause/resume error: {err}"),
             KafkaError::Seek(ref err) => write!(f, "Seek error: {err}"),
             KafkaError::SetPartitionOffset(err) => write!(f, "Set partition offset error: {err}"),

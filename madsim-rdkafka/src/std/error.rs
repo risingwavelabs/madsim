@@ -167,8 +167,8 @@ pub enum KafkaError {
     Nul(ffi::NulError),
     /// Offset fetch failed.
     OffsetFetch(RDKafkaErrorCode),
-    /// End of partition reached.
-    PartitionEOF(i32),
+    /// End of partition reached at the exclusive fetch offset.
+    PartitionEOF { partition: i32, offset: i64 },
     /// Pause/Resume failed.
     PauseResume(String),
     /// Rebalance failed.
@@ -228,7 +228,10 @@ impl fmt::Debug for KafkaError {
             }
             KafkaError::Nul(_) => write!(f, "FFI null error"),
             KafkaError::OffsetFetch(err) => write!(f, "KafkaError (Offset fetch error: {})", err),
-            KafkaError::PartitionEOF(part_n) => write!(f, "KafkaError (Partition EOF: {})", part_n),
+            KafkaError::PartitionEOF { partition, offset } => write!(
+                f,
+                "KafkaError (Partition EOF: {partition} at offset {offset})"
+            ),
             KafkaError::PauseResume(ref err) => {
                 write!(f, "KafkaError (Pause/resume error: {})", err)
             }
@@ -274,7 +277,9 @@ impl fmt::Display for KafkaError {
             }
             KafkaError::Nul(_) => write!(f, "FFI nul error"),
             KafkaError::OffsetFetch(err) => write!(f, "Offset fetch error: {}", err),
-            KafkaError::PartitionEOF(part_n) => write!(f, "Partition EOF: {}", part_n),
+            KafkaError::PartitionEOF { partition, offset } => {
+                write!(f, "Partition EOF: {partition} at offset {offset}")
+            }
             KafkaError::PauseResume(ref err) => write!(f, "Pause/resume error: {}", err),
             KafkaError::Rebalance(ref err) => write!(f, "Rebalance error: {}", err),
             KafkaError::Seek(ref err) => write!(f, "Seek error: {}", err),
@@ -306,7 +311,7 @@ impl Error for KafkaError {
             KafkaError::NoMessageReceived => None,
             KafkaError::Nul(_) => None,
             KafkaError::OffsetFetch(err) => Some(err),
-            KafkaError::PartitionEOF(_) => None,
+            KafkaError::PartitionEOF { .. } => None,
             KafkaError::PauseResume(_) => None,
             KafkaError::Rebalance(err) => Some(err),
             KafkaError::Seek(_) => None,
@@ -346,7 +351,7 @@ impl KafkaError {
             KafkaError::NoMessageReceived => None,
             KafkaError::Nul(_) => None,
             KafkaError::OffsetFetch(err) => Some(*err),
-            KafkaError::PartitionEOF(_) => None,
+            KafkaError::PartitionEOF { .. } => None,
             KafkaError::PauseResume(_) => None,
             KafkaError::Rebalance(err) => Some(*err),
             KafkaError::Seek(_) => None,

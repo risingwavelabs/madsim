@@ -334,7 +334,10 @@ impl<'a> BorrowedMessage<'a> {
         if ptr.err.is_error() {
             let err = match ptr.err {
                 rdsys::rd_kafka_resp_err_t::RD_KAFKA_RESP_ERR__PARTITION_EOF => {
-                    KafkaError::PartitionEOF((*ptr).partition)
+                    KafkaError::PartitionEOF {
+                        partition: ptr.partition,
+                        offset: ptr.offset,
+                    }
                 }
                 e => KafkaError::MessageConsumption(e.into()),
             };
